@@ -53,6 +53,7 @@
             </div>
             <div class="user-actions">
                 <span id="user-badge" class="user-email"></span>
+                <button class="btn-outline" onclick="openProfileModal()">Moj profil</button>
                 <button class="btn-outline" onclick="logout()">Odjavi se</button>
             </div>
         </header>
@@ -105,6 +106,23 @@
         </div>
     </div>
 
+    <!-- izmena licnih podataka -->
+    <div id="profile-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Izmena ličnih podataka</h3>
+            <form id="profile-form" onsubmit="updateProfile(event)">
+                <input type="text" id="profile-fname" placeholder="Ime" required>
+                <input type="text" id="profile-lname" placeholder="Prezime" required>
+                <input type="email" id="profile-email" placeholder="Email adresa" required>
+                <p id="profile-msg" class="msg-box"></p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-outline" onclick="closeModal('profile-modal')">Otkaži</button>
+                    <button type="submit" class="btn-primary">Sačuvaj</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="toast" class="toast hidden"></div>
 
     <script>
@@ -118,6 +136,14 @@
         function getAuthHeaders() {
             const token = currentUser && currentUser.token ? currentUser.token : "";
             return { "Content-Type": "application/json", "Authorization": "Bearer " + token };
+        }
+
+        function renderUserBadge() {
+            if (!currentUser) return;
+            const fullName = [currentUser.first_name, currentUser.last_name].filter(Boolean).join(" ");
+            document.getElementById("user-badge").textContent = fullName
+                ? `${fullName} (${currentUser.email})`
+                : currentUser.email;
         }
 
         function showToast(msg) {
@@ -156,7 +182,14 @@
             const res = await fetch("/api/login", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email, password}) });
             if (!res.ok) { document.getElementById("auth-msg").textContent = await res.text(); return; }
             const data = await res.json();
-            currentUser = { email, role: data.role, token: data.token };
+            currentUser = {
+                id: data.id || "",
+                first_name: data.first_name || "",
+                last_name: data.last_name || "",
+                email: data.email || email,
+                role: data.role,
+                token: data.token
+            };
             localStorage.setItem("drive_user", JSON.stringify(currentUser));
             showApp();
         }
@@ -171,8 +204,51 @@
         function showApp() {
             document.getElementById("auth-screen").classList.add("hidden");
             document.getElementById("app-screen").classList.remove("hidden");
-            document.getElementById("user-badge").textContent = currentUser.email;
+            renderUserBadge();
             loadFolderContent(null);
+        }
+
+        function openProfileModal() {
+            document.getElementById("profile-msg").textContent = "";
+            document.getElementById("profile-fname").value = (currentUser && currentUser.first_name) || "";
+            document.getElementById("profile-lname").value = (currentUser && currentUser.last_name) || "";
+            document.getElementById("profile-email").value = (currentUser && currentUser.email) || "";
+            document.getElementById("profile-modal").classList.remove("hidden");
+        }
+
+        async function updateProfile(e) {
+            e.preventDefault();
+            const msgEl = document.getElementById("profile-msg");
+            msgEl.textContent = "";
+
+            const payload = {
+                first_name: document.getElementById("profile-fname").value.trim(),
+                last_name: document.getElementById("profile-lname").value.trim(),
+                email: document.getElementById("profile-email").value.trim()
+            };
+
+            const res = await fetch("/api/profile", {
+                method: "PUT",
+                headers: getAuthHeaders(),
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                msgEl.textContent = await res.text();
+                return;
+            }
+
+            const updated = await res.json();
+            currentUser = {
+                ...currentUser,
+                first_name: updated.first_name || payload.first_name,
+                last_name: updated.last_name || payload.last_name,
+                email: updated.email || payload.email
+            };
+            localStorage.setItem("drive_user", JSON.stringify(currentUser));
+            renderUserBadge();
+            closeModal("profile-modal");
+            showToast("Lični podaci su uspešno ažurirani!");
         }
 
         async function loadFolderContent(folderId) {

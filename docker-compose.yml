@@ -5,12 +5,12 @@ services:
     ports:
       - "27017:27017"
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin} //*Postavlja root korisnika i lozinku preko promenljivih
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-secret123}
     volumes:
-      - mongo_data:/data/db
+      - mongo_data:/data/db //*Čuva podatke u named volume-u*//
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"] 
       interval: 5s
       timeout: 5s
       retries: 5
