@@ -276,3 +276,134 @@ func RenameItemHandler(w http.ResponseWriter, r *http.Request) {
 		"name":    req.NewName,
 	})
 }
+
+// brisanje foldera i svih podfoldera i fajlova u njemu
+func DeleteFolderHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete && r.Method != http.MethodPost {
+		http.Error(w, "Dozvoljeni su DELETE i POST metodi", http.StatusMethodNotAllowed)
+		return
+	}
+
+	ownerID := r.Header.Get("X-User-ID")
+	if ownerID == "" {
+		ownerID = "1"
+	}
+
+	folderID := r.URL.Query().Get("id")
+	if folderID == "" {
+		folderID = r.URL.Query().Get("folder_id")
+	}
+
+	if folderID == "" && r.Body != nil {
+		var body struct {
+			ID       string `json:"id"`
+			FolderID string `json:"folder_id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.ID != "" {
+			folderID = body.ID
+		} else if body.FolderID != "" {
+			folderID = body.FolderID
+		}
+	}
+
+	if folderID == "" {
+		http.Error(w, "Nedostaje ID foldera (id ili folder_id)", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	var rootFolder models.Folder
+	if err := folderCollection.FindOne(ctx, bson.M{"id": folderID, "owner_id": ownerID}).Decode(&rootFolder); err != nil {
+		http.Error(w, "Folder nije pronađen ili nemate pravo brisanja", http.StatusNotFound)
+		return
+	}
+
+	folderIDs := []string{rootFolder.ID}
+	queue := []string{rootFolder.ID}
+
+	for len(queue) > 0 {
+		currentID := queue[0]
+		queue = queue[1:]
+
+		cursor, err := folderCollection.Find(ctx, bson.M{
+			"owner_id":  ownerID,
+			"parent_id": currentID,
+		})
+		if err != nil {
+			http.Error(w, "Greška pri pretrazi podfoldera", http.StatusInternalServerError)
+			return
+		}
+
+		var children []models.Folder
+		if err := cursor.All(ctx, &children); err != nil {
+			_ = cursor.Close(ctx)
+			http.Error(w, "Greška pri čitanju podfoldera", http.StatusInternalServerError)
+			return
+		}
+		_ = cursor.Close(ctx)
+
+		for _, child := range children {
+			folderIDs = append(folderIDs, child.ID)
+			queue = append(queue, child.ID)
+		}
+	}
+
+	var filesToDelete []models.File
+	if fileCollection != nil {
+		fileCursor, err := fileCollection.Find(ctx, bson.M{
+			"owner_id":  ownerID,
+			"folder_id": bson.M{"$in": folderIDs},
+		})
+		if err != nil {
+			http.Error(w, "Greška pri pretrazi fajlova u folderu", http.StatusInternalServerError)
+			return
+		}
+		if err := fileCursor.All(ctx, &filesToDelete); err != nil {
+			_ = fileCursor.Close(ctx)
+			http.Error(w, "Greška pri čitanju fajlova u folderu", http.StatusInternalServerError)
+			return
+		}
+		_ = fileCursor.Close(ctx)
+	}
+
+	for _, f := range filesToDelete {
+		diskPath := filepath.Join(uploadDir, f.ID+"_"+f.Name)
+		if _, err := os.Stat(diskPath); err == nil {
+			_ = os.Remove(diskPath)
+		}
+	}
+
+	var deletedFilesCount int64
+	if fileCollection != nil && len(folderIDs) > 0 {
+		resFiles, err := fileCollection.DeleteMany(ctx, bson.M{
+			"owner_id":  ownerID,
+			"folder_id": bson.M{"$in": folderIDs},
+		})
+		if err != nil {
+			http.Error(w, "Greška pri brisanju fajlova iz baze", http.StatusInternalServerError)
+			return
+		}
+		deletedFilesCount = resFiles.DeletedCount
+	}
+
+	resFolders, err := folderCollection.DeleteMany(ctx, bson.M{
+		"owner_id": ownerID,
+		"id":       bson.M{"$in": folderIDs},
+	})
+	if err != nil {
+		http.Error(w, "Greška pri brisanju foldera iz baze", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"message":         "Folder i njegov sadržaj su uspešno obrisani!",
+		"deleted_folder":  rootFolder.ID,
+		"deleted_folders": resFolders.DeletedCount,
+		"deleted_files":   deletedFilesCount,
+	})
+}
