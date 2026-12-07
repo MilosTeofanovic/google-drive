@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"drive-backend/models"
@@ -163,6 +165,63 @@ func GetFolderContentHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"subfolders": subfolders,
 		"files":      files,
+	})
+}
+
+func SearchFoldersHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Dozvoljen je samo GET metod", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if folderCollection == nil {
+		http.Error(w, "Kolekcija foldera nije inicijalizovana", http.StatusInternalServerError)
+		return
+	}
+
+	ownerID := r.Header.Get("X-User-ID")
+	if ownerID == "" {
+		ownerID = "1"
+	}
+
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		q = strings.TrimSpace(r.URL.Query().Get("name"))
+	}
+	if q == "" {
+		http.Error(w, "Parametar pretrage 'q' je obavezan", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	filter := bson.M{
+		"owner_id": ownerID,
+		"name": primitive.Regex{
+			Pattern: regexp.QuoteMeta(q),
+			Options: "i",
+		},
+	}
+
+	cursor, err := folderCollection.Find(ctx, filter)
+	if err != nil {
+		http.Error(w, "Greška prilikom pretrage foldera", http.StatusInternalServerError)
+		return
+	}
+	defer cursor.Close(ctx)
+
+	folders := make([]models.Folder, 0)
+	if err := cursor.All(ctx, &folders); err != nil {
+		http.Error(w, "Greška pri čitanju rezultata pretrage", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"query":   q,
+		"folders": folders,
 	})
 }
 

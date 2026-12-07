@@ -79,6 +79,7 @@ func main() {
 	http.HandleFunc("/api/files/open", middleware.AuthMiddleware(handlers.OpenFileHandler))
 	http.HandleFunc("/api/folders/content", middleware.AuthMiddleware(handlers.GetFolderContentHandler))
 	http.HandleFunc("/api/folders/delete", middleware.AuthMiddleware(handlers.DeleteFolderHandler))
+	http.HandleFunc("/api/folders/search", middleware.AuthMiddleware(handlers.SearchFoldersHandler))
 	http.HandleFunc("/api/items/rename", middleware.AuthMiddleware(handlers.RenameItemHandler))
 	http.HandleFunc("/api/notifications", middleware.AuthMiddleware(handlers.GetNotificationsHandler))
 	http.HandleFunc("/api/quota", middleware.AuthMiddleware(handlers.GetQuotaInfoHandler))
