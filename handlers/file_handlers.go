@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"drive-backend/models"
@@ -258,14 +259,25 @@ func UploadNewFileVersionHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func OpenFileHandler(w http.ResponseWriter, r *http.Request) {
+func GetFileMetadataHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Dozvoljen je samo GET metod", http.StatusMethodNotAllowed)
+		return
+	}
+
+	userID := r.Header.Get("X-User-ID")
+	if userID == "" {
+		http.Error(w, "Neautorizovan pristup", http.StatusUnauthorized)
+		return
+	}
+
 	fileID := r.URL.Query().Get("id")
 	if fileID == "" {
 		http.Error(w, "Nedostaje ID fajla", http.StatusBadRequest)
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
 	var file models.File
@@ -274,9 +286,92 @@ func OpenFileHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if file.OwnerID != userID {
+		http.Error(w, "Nemate pravo pristupa ovoj datoteci", http.StatusForbidden)
+		return
+	}
+
 	filePath := filepath.Join(uploadDir, file.ID+"_"+file.Name)
-	w.Header().Set("Content-Disposition", "inline; filename=\""+file.Name+"\"")
+	contentType := detectContentType(file.Name, filePath)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"file":         file,
+		"content_type": contentType,
+	})
+}
+
+func OpenFileHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Dozvoljen je samo GET metod", http.StatusMethodNotAllowed)
+		return
+	}
+
+	userID := r.Header.Get("X-User-ID")
+	if userID == "" {
+		http.Error(w, "Neautorizovan pristup", http.StatusUnauthorized)
+		return
+	}
+
+	fileID := r.URL.Query().Get("id")
+	if fileID == "" {
+		http.Error(w, "Nedostaje ID fajla", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	var file models.File
+	if err := fileCollection.FindOne(ctx, bson.M{"id": fileID}).Decode(&file); err != nil {
+		http.Error(w, "Fajl nije pronađen", http.StatusNotFound)
+		return
+	}
+
+	if file.OwnerID != userID {
+		http.Error(w, "Nemate pravo pristupa ovoj datoteci", http.StatusForbidden)
+		return
+	}
+
+	filePath := filepath.Join(uploadDir, file.ID+"_"+file.Name)
+	if _, err := os.Stat(filePath); err != nil {
+		http.Error(w, "Fajl ne postoji na disku", http.StatusNotFound)
+		return
+	}
+
+	disposition := "inline"
+	if r.URL.Query().Get("download") == "1" || r.URL.Query().Get("download") == "true" {
+		disposition = "attachment"
+	}
+
+	w.Header().Set("Content-Disposition", disposition+`; filename="`+file.Name+`"`)
 	http.ServeFile(w, r, filePath)
+}
+
+func detectContentType(fileName, filePath string) string {
+	ext := strings.ToLower(filepath.Ext(fileName))
+	switch ext {
+	case ".txt", ".log", ".csv", ".md", ".json", ".xml":
+		return "text/plain; charset=utf-8"
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".gif":
+		return "image/gif"
+	case ".webp":
+		return "image/webp"
+	}
+
+	f, err := os.Open(filePath)
+	if err != nil {
+		return "application/octet-stream"
+	}
+	defer f.Close()
+
+	buf := make([]byte, 512)
+	n, _ := f.Read(buf)
+	return http.DetectContentType(buf[:n])
 }
 
 func InternalUsedStorageHandler(w http.ResponseWriter, r *http.Request) {

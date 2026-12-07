@@ -122,6 +122,19 @@
         </div>
     </div>
 
+    <!-- pregled datoteke i metapodataka -->
+    <div id="file-preview-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 720px; width: 92%;">
+            <h3 id="preview-modal-title">Pregled datoteke</h3>
+            <div id="preview-metadata-box" style="background: #f8f9fa; padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 12px; color: #202124;"></div>
+            <div id="preview-content-box" style="max-height: 420px; overflow: auto; border: 1px solid #dadce0; border-radius: 6px; padding: 12px; background: #fff;"></div>
+            <div class="modal-actions">
+                <button type="button" id="preview-download-btn" class="btn-outline">Preuzmi</button>
+                <button type="button" class="btn-primary" onclick="closePreviewModal()">Zatvori</button>
+            </div>
+        </div>
+    </div>
+
     <!-- novi folder -->
     <div id="folder-modal" class="modal hidden">
         <div class="modal-content">
@@ -197,6 +210,7 @@
         let currentData = { subfolders: [], files: [] };
         let versionTargetFileId = null;
         let renameTarget = { type: null, id: null };
+        let previewObjectUrl = null;
 
         window.onload = () => {
             const params = new URLSearchParams(window.location.search);
@@ -213,6 +227,11 @@
             return { "Content-Type": "application/json", "Authorization": "Bearer " + token };
         }
 
+        function getBearerOnlyHeaders() {
+            const token = currentUser && currentUser.token ? currentUser.token : "";
+            return { "Authorization": "Bearer " + token };
+        }
+
         function showToast(msg) {
             const t = document.getElementById("toast");
             t.textContent = msg; t.classList.remove("hidden");
@@ -224,6 +243,94 @@
             const d = new Date(isoStr);
             if (isNaN(d.getTime())) return "";
             return d.toLocaleString("sr-RS");
+        }
+
+        function closePreviewModal() {
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+            document.getElementById("preview-content-box").innerHTML = "";
+            document.getElementById("file-preview-modal").classList.add("hidden");
+        }
+
+        async function fetchFileMetadata(fileId) {
+            const res = await fetch(`/api/files/metadata?id=${encodeURIComponent(fileId)}`, {
+                method: "GET",
+                headers: getBearerOnlyHeaders()
+            });
+            if (!res.ok) {
+                throw new Error(await res.text() || `Greška (${res.status})`);
+            }
+            return await res.json();
+        }
+
+        async function showFileMetadata(event, fileId) {
+            event.stopPropagation();
+            try {
+                const meta = await fetchFileMetadata(fileId);
+                const f = meta.file || {};
+                document.getElementById("preview-modal-title").textContent = `Metapodaci: ${f.name || ""}`;
+                document.getElementById("preview-metadata-box").innerHTML = `
+                    <div><strong>Naziv:</strong> ${f.name || "-"}</div>
+                    <div><strong>ID:</strong> ${f.id || "-"}</div>
+                    <div><strong>Vlasnik (Owner ID):</strong> ${f.owner_id || "-"}</div>
+                    <div><strong>Tip sadržaja:</strong> ${meta.content_type || "-"}</div>
+                    <div><strong>Veličina:</strong> ${f.size || 0} B</div>
+                    <div><strong>Poslednja izmena:</strong> ${formatDateTime(f.updated_at) || "-"}</div>
+                `;
+                document.getElementById("preview-content-box").innerHTML =
+                    `<p style="color:#5f6368; margin:0;">Prikazani su samo metapodaci datoteke. Klikni na <strong>Pregled</strong> za prikaz sadržaja.</p>`;
+                document.getElementById("preview-download-btn").onclick = () => downloadFile(null, f.id, f.name);
+                document.getElementById("file-preview-modal").classList.remove("hidden");
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        async function openFilePreview(event, fileId) {
+            if (event) event.stopPropagation();
+            try {
+                const res = await fetch(`/api/files/open?id=${encodeURIComponent(fileId)}`, {
+                    method: "GET",
+                    headers: getBearerOnlyHeaders()
+                });
+                if (!res.ok) {
+                    throw new Error(await res.text() || `Greška (${res.status})`);
+                }
+
+                const blob = await res.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                window.open(blobUrl, "_blank", "noopener");
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        async function downloadFile(event, fileId, fileName) {
+            if (event) event.stopPropagation();
+            try {
+                const res = await fetch(`/api/files/open?id=${encodeURIComponent(fileId)}&download=1`, {
+                    method: "GET",
+                    headers: getBearerOnlyHeaders()
+                });
+                if (!res.ok) {
+                    throw new Error(await res.text() || `Greška (${res.status})`);
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = fileName || "datoteka";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast("Preuzimanje je pokrenuto.");
+            } catch (err) {
+                showToast(err.message);
+            }
         }
 
         function switchAuthTab(tab) {
@@ -482,7 +589,7 @@
             files.forEach(file => {
                 const card = document.createElement("div");
                 card.className = "item-card";
-                card.ondblclick = () => window.open(`/api/files/open?id=${encodeURIComponent(file.id)}`, "_blank");
+                card.ondblclick = () => openFilePreview(event, file.id);
 
                 const updatedText = formatDateTime(file.updated_at);
                 const metaText = updatedText ? `${file.size || 0} B • ${updatedText}` : `${file.size || 0} B`;
@@ -496,6 +603,15 @@
                         </div>
                         <small style="color: #5f6368; font-size: 11px;">${metaText}</small>
                         <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
+                            <button type="button" class="btn-outline" style="padding: 4px 8px; font-size: 12px;" onclick="openFilePreview(event, '${file.id}')">
+                                Pregled
+                            </button>
+                            <button type="button" class="btn-outline" style="padding: 4px 8px; font-size: 12px;" onclick="downloadFile(event, '${file.id}', '${safeFileName}')">
+                                Preuzmi
+                            </button>
+                            <button type="button" class="btn-outline" style="padding: 4px 8px; font-size: 12px;" onclick="showFileMetadata(event, '${file.id}')">
+                                Metapodaci
+                            </button>
                             <button type="button" class="btn-outline" style="padding: 4px 8px; font-size: 12px;" onclick="openRenameModal(event, 'file', '${file.id}', '${safeFileName}')">
                                 Preimenuj
                             </button>
