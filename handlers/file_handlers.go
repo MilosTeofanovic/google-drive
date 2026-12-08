@@ -8,6 +8,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+<<<<<<< HEAD
+=======
+	"regexp"
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
 	"strings"
 	"time"
 
@@ -424,3 +428,62 @@ func calculateUsedStorage(ctx context.Context, userID string) (int64, error) {
 	}
 	return total, nil
 }
+<<<<<<< HEAD
+=======
+func SearchFilesHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Dozvoljen je samo GET metod", http.StatusMethodNotAllowed)
+		return
+	}
+
+	userID := r.Header.Get("X-User-ID")
+	if userID == "" {
+		http.Error(w, "Neautorizovan pristup", http.StatusUnauthorized)
+		return
+	}
+
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode([]models.File{})
+		return
+	}
+
+	if fileCollection == nil {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode([]models.File{})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	filter := bson.M{
+		"owner_id": userID,
+		"name": bson.M{
+			"$regex":   regexp.QuoteMeta(query),
+			"$options": "i",
+		},
+	}
+
+	cursor, err := fileCollection.Find(ctx, filter)
+	if err != nil {
+		http.Error(w, "Greška pri pretrazi fajlova", http.StatusInternalServerError)
+		return
+	}
+	defer cursor.Close(ctx)
+
+	var files []models.File
+	if err := cursor.All(ctx, &files); err != nil {
+		http.Error(w, "Greška pri čitanju rezultata pretrage", http.StatusInternalServerError)
+		return
+	}
+
+	if files == nil {
+		files = []models.File{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(files)
+}
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)

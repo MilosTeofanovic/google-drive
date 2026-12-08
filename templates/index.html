@@ -56,13 +56,18 @@
                 <span class="material-icons-outlined logo-icon">cloud_queue</span>
                 <span>Moj Drive</span>
             </div>
-            
+
             <div class="search-bar">
                 <span class="material-icons-outlined">search</span>
-                <input type="text" id="search-input" placeholder="Pretraži..." oninput="filterItems()">
+                <input type="text" id="search-input" placeholder="Pretraži fajlove..." oninput="filterItems()">
             </div>
+
             <div class="user-actions">
                 <span id="user-badge" class="user-email"></span>
+<<<<<<< HEAD
+=======
+                <button class="btn-outline" onclick="openProfileModal()">Moj profil</button>
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
                 <button class="btn-outline" onclick="openChangePasswordModal()">Promeni lozinku</button>
                 <button class="btn-outline" onclick="logout()">Odjavi se</button>
             </div>
@@ -200,6 +205,59 @@
         </div>
     </div>
 
+    <!-- preimenovanje stavke -->
+    <div id="rename-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="rename-modal-title">Preimenuj stavku</h3>
+            <input type="text" id="rename-item-input" placeholder="Novi naziv">
+            <div class="modal-actions">
+                <button class="btn-outline" onclick="closeModal('rename-modal')">Otkaži</button>
+                <button class="btn-primary" onclick="submitRenameItem()">Sačuvaj</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- promena lozinke -->
+    <div id="change-password-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Promena lozinke</h3>
+            <input type="password" id="curr-pass-input" placeholder="Trenutna lozinka">
+            <input type="password" id="new-pass-input" placeholder="Nova lozinka">
+            <input type="password" id="confirm-new-pass-input" placeholder="Potvrdi novu lozinku">
+            <div class="modal-actions">
+                <button class="btn-outline" onclick="closeModal('change-password-modal')">Otkaži</button>
+                <button class="btn-primary" onclick="submitChangePassword()">Promeni</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- zaboravljena lozinka / reset link -->
+    <div id="forgot-password-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Reset lozinke putem imejla</h3>
+            <p style="font-size: 13px; margin-bottom: 10px;">Unesite poznatu imejl adresu da dobijete kratkotrajni link za reset lozinke.</p>
+            <input type="email" id="forgot-email-input" placeholder="Vaša imejl adresa">
+            <div class="modal-actions">
+                <button class="btn-outline" onclick="closeModal('forgot-password-modal')">Otkaži</button>
+                <button class="btn-primary" onclick="submitForgotPassword()">Pošalji link</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- reset lozinke preko tokena iz linka -->
+    <div id="reset-password-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Postavi novu lozinku</h3>
+            <input type="text" id="reset-token-input" placeholder="Reset token">
+            <input type="password" id="reset-new-pass-input" placeholder="Nova lozinka">
+            <input type="password" id="reset-confirm-pass-input" placeholder="Potvrdi novu lozinku">
+            <div class="modal-actions">
+                <button class="btn-outline" onclick="closeModal('reset-password-modal')">Otkaži</button>
+                <button class="btn-primary" onclick="submitResetPassword()">Sačuvaj novu lozinku</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="toast hidden"></div>
 
     <script>
@@ -211,6 +269,10 @@
         let versionTargetFileId = null;
         let renameTarget = { type: null, id: null };
         let previewObjectUrl = null;
+<<<<<<< HEAD
+=======
+        let searchRequestSeq = 0;
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
 
         window.onload = () => {
             const params = new URLSearchParams(window.location.search);
@@ -230,14 +292,34 @@
         function getBearerOnlyHeaders() {
             const token = currentUser && currentUser.token ? currentUser.token : "";
             return { "Authorization": "Bearer " + token };
+<<<<<<< HEAD
+=======
+        }
+
+        function renderUserBadge() {
+            if (!currentUser) return;
+            const fullName = [currentUser.first_name, currentUser.last_name].filter(Boolean).join(" ");
+            document.getElementById("user-badge").textContent = fullName
+                ? `${fullName} (${currentUser.email})`
+                : currentUser.email;
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
         }
 
         function showToast(msg) {
             const t = document.getElementById("toast");
-            t.textContent = msg; t.classList.remove("hidden");
+            t.textContent = msg;
+            t.classList.remove("hidden");
             setTimeout(() => t.classList.add("hidden"), 3000);
         }
 
+<<<<<<< HEAD
+=======
+        function closeModal(modalId) {
+            const el = document.getElementById(modalId);
+            if (el) el.classList.add("hidden");
+        }
+
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
         function formatDateTime(isoStr) {
             if (!isoStr) return "";
             const d = new Date(isoStr);
@@ -266,7 +348,11 @@
         }
 
         async function showFileMetadata(event, fileId) {
+<<<<<<< HEAD
             event.stopPropagation();
+=======
+            if (event) event.stopPropagation();
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
             try {
                 const meta = await fetchFileMetadata(fileId);
                 const f = meta.file || {};
@@ -359,8 +445,15 @@
                 password: document.getElementById("reg-pass").value,
                 confirm_password: document.getElementById("reg-confirm").value
             };
-            const res = await fetch("/api/register", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) });
-            if (!res.ok) { document.getElementById("auth-msg").textContent = await res.text(); return; }
+            const res = await fetch("/api/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+                document.getElementById("auth-msg").textContent = await res.text();
+                return;
+            }
             showToast("Uspešna registracija! Prijavite se.");
             switchAuthTab("login");
         }
@@ -370,10 +463,28 @@
             document.getElementById("auth-msg").textContent = "";
             const email = document.getElementById("login-email").value;
             const password = document.getElementById("login-password").value;
-            const res = await fetch("/api/login", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email, password}) });
-            if (!res.ok) { document.getElementById("auth-msg").textContent = await res.text(); return; }
+            const res = await fetch("/api/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password })
+            });
+            if (!res.ok) {
+                document.getElementById("auth-msg").textContent = await res.text();
+                return;
+            }
             const data = await res.json();
             pendingOTPSEmail = data.email || email;
+<<<<<<< HEAD
+=======
+            currentUser = {
+                id: data.id || "",
+                first_name: data.first_name || "",
+                last_name: data.last_name || "",
+                email: pendingOTPSEmail,
+                role: data.role || "",
+                token: data.token || ""
+            };
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
             document.getElementById("login-form").classList.add("hidden");
             document.getElementById("otps-form").classList.remove("hidden");
             document.getElementById("otps-code").value = "";
@@ -386,12 +497,32 @@
             const code = document.getElementById("otps-code").value.trim();
             const res = await fetch("/api/login/verify-otps", {
                 method: "POST",
+<<<<<<< HEAD
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({ email: pendingOTPSEmail, code })
             });
             if (!res.ok) { document.getElementById("auth-msg").textContent = await res.text(); return; }
             const data = await res.json();
             currentUser = { email: pendingOTPSEmail, role: data.role, token: data.token };
+=======
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: pendingOTPSEmail, code })
+            });
+            if (!res.ok) {
+                document.getElementById("auth-msg").textContent = await res.text();
+                return;
+            }
+            const data = await res.json();
+            currentUser = {
+                ...(currentUser || {}),
+                id: data.id || (currentUser && currentUser.id) || "",
+                first_name: data.first_name || (currentUser && currentUser.first_name) || "",
+                last_name: data.last_name || (currentUser && currentUser.last_name) || "",
+                email: data.email || pendingOTPSEmail,
+                role: data.role,
+                token: data.token
+            };
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
             pendingOTPSEmail = null;
             localStorage.setItem("drive_user", JSON.stringify(currentUser));
             showApp();
@@ -435,7 +566,11 @@
 
             const res = await fetch("/api/password/forgot", {
                 method: "POST",
+<<<<<<< HEAD
                 headers: {"Content-Type": "application/json"},
+=======
+                headers: { "Content-Type": "application/json" },
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
                 body: JSON.stringify({ email })
             });
 
@@ -458,7 +593,11 @@
 
             const res = await fetch("/api/password/reset", {
                 method: "POST",
+<<<<<<< HEAD
                 headers: {"Content-Type": "application/json"},
+=======
+                headers: { "Content-Type": "application/json" },
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
                 body: JSON.stringify({ token, new_password, confirm_password })
             });
 
@@ -485,10 +624,33 @@
         function showApp() {
             document.getElementById("auth-screen").classList.add("hidden");
             document.getElementById("app-screen").classList.remove("hidden");
+<<<<<<< HEAD
             document.getElementById("user-badge").textContent = currentUser.email;
             switchView("drive");
             loadFolderContent(null);
             loadNotifications();
+=======
+            renderUserBadge();
+            switchView("drive");
+            loadFolderContent(null);
+            loadNotifications();
+        }
+
+        function switchView(view) {
+            const searchEl = document.getElementById("search-input");
+            if (searchEl) searchEl.value = "";
+
+            const isDrive = view === "drive";
+            document.getElementById("drive-view").classList.toggle("hidden", !isDrive);
+            document.getElementById("notifications-view").classList.toggle("hidden", isDrive);
+            document.getElementById("nav-drive").classList.toggle("active", isDrive);
+            document.getElementById("nav-notifications").classList.toggle("active", !isDrive);
+            if (isDrive) {
+                navigateToRoot();
+            } else {
+                loadNotifications();
+            }
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
         }
 
         function switchView(view) {
@@ -504,7 +666,32 @@
             }
         }
 
+        function navigateToRoot() {
+            currentFolderId = null;
+            folderPath = [{ id: null, name: "Moj disk" }];
+            loadFolderContent(null);
+        }
+
+        function renderBreadcrumbs() {
+            const bc = document.getElementById("breadcrumbs");
+            if (!bc) return;
+            bc.innerHTML = "";
+            folderPath.forEach((crumb, idx) => {
+                const span = document.createElement("span");
+                span.className = "crumb" + (idx === folderPath.length - 1 ? " active" : "");
+                span.textContent = crumb.name;
+                span.onclick = () => {
+                    folderPath = folderPath.slice(0, idx + 1);
+                    loadFolderContent(crumb.id);
+                };
+                bc.appendChild(span);
+            });
+        }
+
         async function loadFolderContent(folderId) {
+            const searchEl = document.getElementById("search-input");
+            if (searchEl) searchEl.value = "";
+
             currentFolderId = folderId;
             const url = folderId ? `/api/folders/content?folder_id=${encodeURIComponent(folderId)}` : `/api/folders/content`;
             const res = await fetch(url, { headers: getAuthHeaders() });
@@ -515,6 +702,111 @@
             renderItems(currentData.subfolders, currentData.files);
         }
 
+<<<<<<< HEAD
+=======
+        async function filterItems() {
+            const query = document.getElementById("search-input").value.trim();
+            const seq = ++searchRequestSeq;
+
+            if (!query) {
+                renderItems(currentData.subfolders, currentData.files);
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/files/search?q=${encodeURIComponent(query)}`, {
+                    method: "GET",
+                    headers: getAuthHeaders()
+                });
+
+                if (!res.ok) {
+                    showToast(await res.text() || "Greška pri pretrazi fajlova.");
+                    return;
+                }
+
+                const files = await res.json();
+                if (seq !== searchRequestSeq) return;
+
+                renderItems([], Array.isArray(files) ? files : []);
+            } catch (err) {
+                if (seq === searchRequestSeq) {
+                    showToast("Greška pri povezivanju sa serverom za pretragu.");
+                }
+            }
+        }
+
+        function openNewFolderModal() {
+            document.getElementById("new-folder-name").value = "";
+            document.getElementById("folder-modal").classList.remove("hidden");
+        }
+
+        async function createFolder() {
+            const name = document.getElementById("new-folder-name").value.trim();
+            if (!name) return;
+            const res = await fetch("/api/folders", {
+                method: "POST",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ name, parent_id: currentFolderId })
+            });
+            if (!res.ok) {
+                showToast(await res.text());
+                return;
+            }
+            closeModal("folder-modal");
+            showToast("Folder je kreiran.");
+            loadFolderContent(currentFolderId);
+        }
+
+        async function uploadFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append("file", file);
+            if (currentFolderId) formData.append("folder_id", currentFolderId);
+
+            const res = await fetch("/api/files/upload", {
+                method: "POST",
+                headers: getBearerOnlyHeaders(),
+                body: formData
+            });
+            event.target.value = "";
+            if (!res.ok) {
+                showToast(await res.text());
+                return;
+            }
+            showToast("Fajl je uspešno otpremljen.");
+            loadFolderContent(currentFolderId);
+        }
+
+        function triggerVersionUpload(event, fileId) {
+            if (event) event.stopPropagation();
+            versionTargetFileId = fileId;
+            document.getElementById("version-upload-input").click();
+        }
+
+        async function uploadNewVersion(event) {
+            const file = event.target.files[0];
+            if (!file || !versionTargetFileId) return;
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("file_id", versionTargetFileId);
+
+            const res = await fetch(`/api/files/version?id=${encodeURIComponent(versionTargetFileId)}`, {
+                method: "POST",
+                headers: getBearerOnlyHeaders(),
+                body: formData
+            });
+            event.target.value = "";
+            versionTargetFileId = null;
+            if (!res.ok) {
+                showToast(await res.text());
+                return;
+            }
+            showToast("Nova verzija fajla je otpremljena.");
+            loadFolderContent(currentFolderId);
+        }
+
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
         function openRenameModal(event, type, id, currentName) {
             event.stopPropagation();
             renameTarget = { type, id };
@@ -557,10 +849,41 @@
             loadFolderContent(currentFolderId);
         }
 
+<<<<<<< HEAD
+=======
+        async function deleteFolder(event, folderId) {
+            if (event) event.stopPropagation();
+            const res = await fetch(`/api/folders/delete?id=${encodeURIComponent(folderId)}`, {
+                method: "DELETE",
+                headers: getAuthHeaders()
+            });
+            if (!res.ok) {
+                showToast(await res.text());
+                return;
+            }
+            showToast("Folder je obrisan.");
+            loadFolderContent(currentFolderId);
+        }
+
+        async function loadNotifications() {
+            const listEl = document.getElementById("notifications-list");
+            if (!listEl) return;
+            const res = await fetch("/api/notifications", { headers: getAuthHeaders() });
+            if (!res.ok) return;
+            const items = await res.json();
+            if (!Array.isArray(items) || items.length === 0) {
+                listEl.innerHTML = "<li>Nema novih notifikacija.</li>";
+                return;
+            }
+            listEl.innerHTML = items.map(n => `<li>${n.message || n}</li>`).join("");
+        }
+
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
         function renderItems(folders, files) {
             const fGrid = document.getElementById("folders-grid");
             const dGrid = document.getElementById("files-grid");
-            fGrid.innerHTML = ""; dGrid.innerHTML = "";
+            fGrid.innerHTML = "";
+            dGrid.innerHTML = "";
 
             document.getElementById("folders-section").classList.toggle("hidden", folders.length === 0);
             document.getElementById("files-section").classList.toggle("hidden", files.length === 0);
@@ -569,7 +892,14 @@
             folders.forEach(f => {
                 const card = document.createElement("div");
                 card.className = "item-card";
+<<<<<<< HEAD
                 card.ondblclick = () => { folderPath.push({id: f.id, name: f.name}); loadFolderContent(f.id); };
+=======
+                card.ondblclick = () => {
+                    folderPath.push({ id: f.id, name: f.name });
+                    loadFolderContent(f.id);
+                };
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
 
                 const safeName = (f.name || "").replace(/'/g, "\\'");
                 card.innerHTML = `
@@ -578,9 +908,16 @@
                             <span class="material-icons-outlined">folder</span>
                             <span class="item-name">${f.name}</span>
                         </div>
+<<<<<<< HEAD
                         <button type="button" class="btn-outline" style="padding: 4px 8px; font-size: 12px;" onclick="openRenameModal(event, 'folder', '${f.id}', '${safeName}')">
                             Preimenuj
                         </button>
+=======
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <button type="button" class="btn-outline" style="font-size: 12px; padding: 3px 8px;" onclick="openRenameModal(event, 'folder', '${f.id}', '${safeName}')">Preimenuj</button>
+                            <button type="button" class="btn-outline" style="font-size: 12px; padding: 3px 8px;" onclick="deleteFolder(event, '${f.id}')">Obriši</button>
+                        </div>
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
                     </div>
                 `;
                 fGrid.appendChild(card);
@@ -589,6 +926,7 @@
             files.forEach(file => {
                 const card = document.createElement("div");
                 card.className = "item-card";
+<<<<<<< HEAD
                 card.ondblclick = () => openFilePreview(event, file.id);
 
                 const updatedText = formatDateTime(file.updated_at);
@@ -618,12 +956,30 @@
                             <button type="button" class="btn-outline" style="padding: 4px 8px; font-size: 12px;" onclick="triggerVersionUpload(event, '${file.id}')">
                                 Nova verzija
                             </button>
+=======
+                card.onclick = (e) => openFilePreview(e, file.id);
+
+                const safeName = (file.name || "").replace(/'/g, "\\'");
+                card.innerHTML = `
+                    <div class="item-info" style="flex-direction: column; align-items: flex-start; gap: 6px; width: 100%;">
+                        <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+                            <span class="material-icons-outlined">description</span>
+                            <span class="item-name">${file.name}</span>
+                        </div>
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <button type="button" class="btn-outline" style="font-size: 12px; padding: 3px 8px;" onclick="showFileMetadata(event, '${file.id}')">Metapodaci</button>
+                            <button type="button" class="btn-outline" style="font-size: 12px; padding: 3px 8px;" onclick="openFilePreview(event, '${file.id}')">Pregled</button>
+                            <button type="button" class="btn-outline" style="font-size: 12px; padding: 3px 8px;" onclick="downloadFile(event, '${file.id}', '${safeName}')">Preuzmi</button>
+                            <button type="button" class="btn-outline" style="font-size: 12px; padding: 3px 8px;" onclick="triggerVersionUpload(event, '${file.id}')">Nova verzija</button>
+                            <button type="button" class="btn-outline" style="font-size: 12px; padding: 3px 8px;" onclick="openRenameModal(event, 'file', '${file.id}', '${safeName}')">Preimenuj</button>
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
                         </div>
                     </div>
                 `;
                 dGrid.appendChild(card);
             });
         }
+<<<<<<< HEAD
 
         function triggerVersionUpload(event, fileId) {
             event.stopPropagation();
@@ -757,6 +1113,8 @@
                 listEl.innerHTML = "<li>Greška u komunikaciji sa serverom.</li>";
             }
         }
+=======
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
     </script>
 </body>
 </html>

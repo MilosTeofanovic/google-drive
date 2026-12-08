@@ -58,6 +58,10 @@ func main() {
 	handlers.InitFolderCollection(db.Collection(cfg.FoldersColName))
 	handlers.InitFileCollection(db.Collection(cfg.FilesColName))
 	handlers.InitUserCollection(db.Collection(cfg.UsersColName))
+<<<<<<< HEAD
+=======
+	handlers.InitProfileCollection(db.Collection(cfg.UsersColName))
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
 	handlers.InitNotificationSession(cassandraSession)
 	handlers.InitUploadConfig(cfg.UploadDir, cfg.MaxUploadBytes)
 	handlers.InitDefaultQuota(cfg.DefaultUserQuota)
@@ -73,6 +77,10 @@ func main() {
 	http.HandleFunc("/api/password/forgot", handlers.ForgotPasswordHandler)
 	http.HandleFunc("/api/password/reset", handlers.ResetPasswordHandler)
 	http.HandleFunc("/api/files/metadata", middleware.AuthMiddleware(handlers.GetFileMetadataHandler))
+<<<<<<< HEAD
+=======
+	http.HandleFunc("/api/files/search", middleware.AuthMiddleware(handlers.SearchFilesHandler))
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
 	http.HandleFunc("/api/folders", middleware.AuthMiddleware(handlers.CreateFolderHandler))
 	http.HandleFunc("/api/files/upload", middleware.AuthMiddleware(handlers.UploadFileHandler))
 	http.HandleFunc("/api/files/version", middleware.AuthMiddleware(handlers.UploadNewFileVersionHandler))
@@ -82,6 +90,10 @@ func main() {
 	http.HandleFunc("/api/folders/search", middleware.AuthMiddleware(handlers.SearchFoldersHandler))
 	http.HandleFunc("/api/items/rename", middleware.AuthMiddleware(handlers.RenameItemHandler))
 	http.HandleFunc("/api/notifications", middleware.AuthMiddleware(handlers.GetNotificationsHandler))
+<<<<<<< HEAD
+=======
+	http.HandleFunc("/api/profile", middleware.AuthMiddleware(handlers.UpdateProfileHandler))
+>>>>>>> b2fc7bd (Dodata pretraga fajlova)
 	http.HandleFunc("/api/quota", middleware.AuthMiddleware(handlers.GetQuotaInfoHandler))
 	http.HandleFunc("/api/register", handlers.RegisterHandler)
 	http.HandleFunc("/api/login", handlers.LoginHandler)
